@@ -1,6 +1,7 @@
 package com.louisgeek.appmultiplayer
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -105,6 +106,19 @@ class SinglePlayerActivity : BasePlaybackActivity() {
         // adb 直达验收：--es url <地址> 填入并起播（与多路 count/urls 同一套意图参数）
         val requestedUrl = intent.getStringExtra(EXTRA_URL)?.trim()
         if (!requestedUrl.isNullOrEmpty()) {
+            binding.inputUrl.setText(requestedUrl)
+            ensureNotificationPermission()
+            PlaybackService.start(this)
+            playerManager?.play(requestedUrl)
+        }
+    }
+
+    /** singleTop 热重载：已在栈顶时再次 `am start --es url` 直达换流（与 onCreate 同一套逻辑） */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val requestedUrl = intent.getStringExtra(EXTRA_URL)?.trim()
+        if (!requestedUrl.isNullOrEmpty() && ::binding.isInitialized) {
             binding.inputUrl.setText(requestedUrl)
             ensureNotificationPermission()
             PlaybackService.start(this)

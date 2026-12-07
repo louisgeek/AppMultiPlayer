@@ -99,6 +99,25 @@ class MultiPlayerActivity :
         }
     }
 
+    /** singleTop 热重载：已在栈顶时再次 `am start --ei count/--esa urls` 按新参数重建多路 */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (!::binding.isInitialized) return
+        // 与 onCreate 同一套意图参数；startMulti 自身幂等（先释放再重建，清 pendingMultiRestore），
+        // 后续 onStart 见 multiManager != null 不会重复重建
+        val requestedCount = intent.getIntExtra(EXTRA_STREAM_COUNT, 0)
+        val requestedUrls = intent.getStringArrayExtra(EXTRA_MULTI_URLS)
+            ?.map { it.trim() }
+            ?.filter { it.isNotEmpty() }
+        if (requestedCount >= 1) {
+            startMulti(
+                requestedCount.coerceAtMost(PlaybackConfig.MAX_STREAM_COUNT),
+                urls = requestedUrls,
+            )
+        }
+    }
+
     // 边到边 / insets / 系统栏明暗统一由 BasePlaybackActivity 提供，三入口共用一份壳逻辑。
 
     /** #17 进入前台：N=1 挂起时播放器未释放、意图未变，无需动作；否则确保单路实例并按恢复意图还原 */
