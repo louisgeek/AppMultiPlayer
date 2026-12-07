@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!--
+      默认（release / main）策略：全局禁止明文 HTTP，只信任系统 CA。
+      预置测试流均为 HTTPS，收紧后不影响播放；若需临时调试 HTTP 源，
+      使用 debug 变体（src/debug/res/xml 下有同名覆盖文件）。
+    -->
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

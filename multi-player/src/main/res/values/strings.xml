@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">AppMultiPlayer</string>
+
+    <!-- 单路基准 / 多路共用 -->
+    <string name="hint_url">输入 m3u8 播放地址</string>
+    <string name="btn_play">播放</string>
+    <string name="btn_stop">停止</string>
+    <string name="btn_retry">重试</string>
+    <string name="btn_seek_back">-10s</string>
+    <string name="cd_seek_back">后退 10 秒</string>
+    <string name="btn_seek_forward">+10s</string>
+    <string name="cd_seek_forward">前进 10 秒</string>
+    <string name="preset_title">预置测试流</string>
+    <string name="status_idle">待机：输入地址或点击预置流开始播放</string>
+
+    <!-- 多路并发（#18-21）：N>=2 才从此入口进入 -->
+    <string name="multi_section_title">多路并发播放（预置流循环分配，点击画面切音源）</string>
+    <string name="btn_stream_2">2 路</string>
+    <string name="btn_stream_3">3 路</string>
+    <string name="btn_stream_4">4 路</string>
+    <string name="btn_multi_play">全部播放</string>
+    <string name="btn_multi_pause">全部暂停</string>
+    <string name="btn_multi_seek_back">后退10s</string>
+    <string name="cd_multi_seek_back">整体后退 10 秒</string>
+    <string name="btn_multi_seek_forward">前进10s</string>
+    <string name="cd_multi_seek_forward">整体前进 10 秒</string>
+    <string name="btn_multi_stop">停止多路</string>
+    <string name="multi_audio_route_fmt">音源：第 %1$d 路 · 点击任意画面切换（其余路静音）</string>
+    <string name="multi_cell_retry_hint">第 %1$d 路加载失败，点击该画面可单独重试（不影响其他路）</string>
+    <string name="multi_cell_status_fmt">第 %1$d 路 · %2$s</string>
+    <string name="multi_cell_error_fmt">第 %1$d 路 · %2$s</string>
+    <string name="multi_cell_desc_fmt">第 %1$d 路画面，点击切换为音源</string>
+    <string name="multi_cell_desc_audio_fmt">第 %1$d 路画面，当前音源</string>
+    <string name="multi_cell_desc_error_fmt">第 %1$d 路加载失败，点击重试</string>
+    <string name="multi_stream_clamped_fmt">设备解码器最多支持 %1$d 路并发（请求 %2$d 路，已按能力降级）</string>
+
+    <!-- 三入口菜单 -->
+    <string name="entry_title">AppMultiPlayer · 三入口</string>
+    <string name="entry_hint">单路基准验证 N=1 无损耗；多路同屏仅提供 2、3、4 路；一致性自检跑本地守卫</string>
+    <string name="entry_single">单路基准（URL 输入 / 轨道详情 / 重试）</string>
+    <string name="entry_multi">多路同屏（2、3、4 路并发）</string>
+    <string name="entry_self_check">一致性自检（PASS / FAIL）</string>
+
+    <!-- 一致性自检 -->
+    <string name="self_check_title">一致性自检（纯本地守卫；真机手动项单列）</string>
+    <string name="self_check_running">正在执行守卫…</string>
+    <string name="self_check_rerun">重新执行</string>
+    <string name="self_check_manual">真机手动项（不计入 PASS/FAIL）：N=1 / N=4 / 入口切换播放 0 崩溃；重复 create/release 线程数不增长；耳机/蓝牙媒体按键可用。</string>
+</resources>

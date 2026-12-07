@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 浅色主题 -->
+    <color name="status_text">#1565C0</color>
+    <!-- 播放器占位底色：视频未起播时避免白屏闪烁（与 AppPlayer 对齐） -->
+    <color name="player_background">#000000</color>
+    <!-- 自适应图标背景色 -->
+    <color name="ic_launcher_background">#1E88E5</color>
+    <color name="status_ok">#43A047</color>
+    <color name="status_error">#D32F2F</color>
+    <color name="multi_cell_bg">#424242</color>
+    <color name="multi_cell_text">#FFFFFF</color>
+    <!-- 音源路高亮 / 错误路底色：白字对比度均 >= 4.5:1 -->
+    <color name="multi_cell_active_bg">#1565C0</color>
+    <color name="multi_cell_error_bg">#7F1D1D</color>
+</resources>

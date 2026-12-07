@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 深色主题：提亮前景色，保证在深色背景上的对比度 -->
+    <color name="status_text">#64B5F6</color>
+    <color name="status_ok">#81C784</color>
+    <color name="status_error">#EF9A9A</color>
+    <color name="multi_cell_bg">#1E1E1E</color>
+    <color name="multi_cell_text">#FFFFFF</color>
+    <color name="multi_cell_active_bg">#0D47A1</color>
+    <color name="multi_cell_error_bg">#4A1A1A</color>
+</resources>

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Playback status (shared by single and multi) -->
+    <string name="playback_status_idle">Status: idle</string>
+    <string name="playback_status_buffering">Status: buffering</string>
+    <string name="playback_status_playing">Status: playing</string>
+    <string name="playback_status_ready_paused">Status: ready (paused)</string>
+    <string name="playback_status_ended">Status: ended</string>
+    <string name="playback_status_unknown">Status: unknown (%1$d)</string>
+    <string name="playback_behind_live_recovering">Status: behind live window, recovering (#16)</string>
+
+    <!-- Error: code name + next action -->
+    <string name="playback_error_format">Error: %1$s\n%2$s</string>
+    <string name="playback_error_network">Network connection failed or timed out. Check connectivity and that the URL is publicly reachable.</string>
+    <string name="playback_error_http_status">Unexpected HTTP status (%1$d). 404 usually means a stale URL; 403 usually means an expired signature or missing auth.</string>
+    <string name="playback_error_file_not_found">Segment or playlist not found. Verify the m3u8 URL and relative segment paths.</string>
+    <string name="playback_error_cleartext">Cleartext HTTP rejected. Only debug builds allow cleartext; use HTTPS or a debug build.</string>
+    <string name="playback_error_manifest">Playlist parsing failed. Verify the response is valid m3u8 and not a private container format.</string>
+    <string name="playback_error_container">Segment container parsing failed. Verify the segment format (TS/fMP4) and init segment.</string>
+    <string name="playback_error_behind_live">Behind the live window. Re-prepare to catch up (rare for VOD).</string>
+    <string name="playback_error_decoder">Decoding failed. The device may not support this codec (e.g. DV/HEVC high profile); try a lower profile.</string>
+    <string name="playback_error_unknown">Playback error (%1$s). See ExoPlayerImpl logs in logcat for details.</string>
+
+    <!-- Selected tracks -->
+    <string name="playback_track_title">Selected tracks:</string>
+    <string name="playback_track_video">  Video %1$d x %2$d %3$s %4$s</string>
+    <string name="playback_track_audio">  Audio %1$dHz %2$dch %3$s %4$s</string>
+    <string name="playback_track_other">  Track type %1$d: %2$s</string>
+    <string name="playback_track_none">  (no track selected)</string>
+</resources>

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 播放状态（core 统一口径，app 与多路共用） -->
+    <string name="playback_status_idle">状态：待机</string>
+    <string name="playback_status_buffering">状态：缓冲中</string>
+    <string name="playback_status_playing">状态：播放中</string>
+    <string name="playback_status_ready_paused">状态：已就绪（暂停）</string>
+    <string name="playback_status_ended">状态：播放结束</string>
+    <string name="playback_status_unknown">状态：未知状态(%1$d)</string>
+    <string name="playback_behind_live_recovering">状态：已落后直播窗口，正在追回（#16）</string>
+
+    <!-- 错误文案：错误码名 + 下一步建议 -->
+    <string name="playback_error_format">错误：%1$s\n%2$s</string>
+    <string name="playback_error_network">网络连接失败或超时。建议：检查网络连通性，确认该地址公网可达。</string>
+    <string name="playback_error_http_status">HTTP 状态异常（%1$d）。建议：404 多为地址失效，403 多为签名过期或鉴权缺失。</string>
+    <string name="playback_error_file_not_found">分片或 playlist 不存在。建议：确认 m3u8 地址与分片相对路径有效。</string>
+    <string name="playback_error_cleartext">明文 HTTP 被拒绝。本 app 仅 debug 变体放行明文，请改用 HTTPS 或走 debug 包。</string>
+    <string name="playback_error_manifest">playlist 解析失败。建议：确认返回的是合法 m3u8，且非私有封装格式。</string>
+    <string name="playback_error_container">分片容器解析失败。建议：确认分片封装（TS/fMP4）与 init segment 是否完整。</string>
+    <string name="playback_error_behind_live">已落后直播窗口。建议：重新 prepare 追回直播边界（点播流一般不会出现）。</string>
+    <string name="playback_error_decoder">解码失败。建议：该设备硬解可能不支持此编码（如 DV/HEVC 高规格），可换低规格流验证。</string>
+    <string name="playback_error_unknown">播放错误（%1$s）。建议：查看 logcat 中 ExoPlayerImpl 详细日志。</string>
+
+    <!-- 轨道详情 -->
+    <string name="playback_track_title">当前轨道：</string>
+    <string name="playback_track_video">  视频 %1$d x %2$d %3$s %4$s</string>
+    <string name="playback_track_audio">  音频 %1$dHz %2$dch %3$s %4$s</string>
+    <string name="playback_track_other">  轨道类型 %1$d: %2$s</string>
+    <string name="playback_track_none">  （未选中任何轨道）</string>
+</resources>

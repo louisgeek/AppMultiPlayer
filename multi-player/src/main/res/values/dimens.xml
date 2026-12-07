@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 与 AppPlayer 对齐：间距、播放器高度、触控目标与字号 -->
+    <dimen name="margin_horizontal">12dp</dimen>
+    <dimen name="margin_top_small">8dp</dimen>
+
+    <dimen name="player_height">220dp</dimen>
+
+    <!-- 触控目标最小高度（无障碍建议 >= 48dp） -->
+    <dimen name="button_min_height">48dp</dimen>
+
+    <dimen name="status_text_size">14sp</dimen>
+    <dimen name="info_text_size">12sp</dimen>
+</resources>

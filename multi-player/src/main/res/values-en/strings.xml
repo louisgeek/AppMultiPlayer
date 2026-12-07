@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="app_name">AppMultiPlayer</string>
+
+    <!-- Single / multi shared -->
+    <string name="hint_url">Enter an m3u8 URL</string>
+    <string name="btn_play">Play</string>
+    <string name="btn_stop">Stop</string>
+    <string name="btn_retry">Retry</string>
+    <string name="btn_seek_back">-10s</string>
+    <string name="cd_seek_back">Seek back 10 seconds</string>
+    <string name="btn_seek_forward">+10s</string>
+    <string name="cd_seek_forward">Seek forward 10 seconds</string>
+    <string name="preset_title">Preset test streams</string>
+    <string name="status_idle">Idle: enter a URL or tap a preset stream</string>
+
+    <!-- Multi-stream -->
+    <string name="multi_section_title">Multi-stream playback (presets in round-robin; tap a tile to switch audio)</string>
+    <string name="btn_stream_2">2 streams</string>
+    <string name="btn_stream_3">3 streams</string>
+    <string name="btn_stream_4">4 streams</string>
+    <string name="btn_multi_play">Play all</string>
+    <string name="btn_multi_pause">Pause all</string>
+    <string name="btn_multi_seek_back">Back 10s</string>
+    <string name="cd_multi_seek_back">Seek all back 10 seconds</string>
+    <string name="btn_multi_seek_forward">Forward 10s</string>
+    <string name="cd_multi_seek_forward">Seek all forward 10 seconds</string>
+    <string name="btn_multi_stop">Stop all</string>
+    <string name="multi_audio_route_fmt">Audio: stream %1$d · tap any tile to switch (others muted)</string>
+    <string name="multi_cell_retry_hint" tools:ignore="PluralsCandidate">Stream %1$d failed. Tap its tile to retry without affecting others.</string>
+    <string name="multi_cell_status_fmt">Stream %1$d · %2$s</string>
+    <string name="multi_cell_error_fmt" tools:ignore="PluralsCandidate">Stream %1$d · %2$s</string>
+    <string name="multi_cell_desc_fmt" tools:ignore="PluralsCandidate">Stream %1$d tile. Tap to make it the audio source.</string>
+    <string name="multi_cell_desc_audio_fmt" tools:ignore="PluralsCandidate">Stream %1$d tile. Current audio source.</string>
+    <string name="multi_cell_desc_error_fmt" tools:ignore="PluralsCandidate">Stream %1$d failed. Tap to retry.</string>
+    <string name="multi_stream_clamped_fmt" tools:ignore="PluralsCandidate">Device supports up to %1$d concurrent streams (requested %2$d; degraded to capability)</string>
+
+    <!-- Entry menu -->
+    <string name="entry_title">AppMultiPlayer · Three entries</string>
+    <string name="entry_hint">Single baseline verifies lossless N=1; multi offers 2, 3 or 4 streams; self-check runs local guards.</string>
+    <string name="entry_single">Single baseline (URL / tracks / retry)</string>
+    <string name="entry_multi">Multi-stream (2, 3, 4 concurrent)</string>
+    <string name="entry_self_check">Self-check (PASS / FAIL)</string>
+
+    <!-- Self-check -->
+    <string name="self_check_title">Self-check (local guards; device-only items listed separately)</string>
+    <string name="self_check_running">Running guards…</string>
+    <string name="self_check_rerun">Run again</string>
+    <string name="self_check_manual">Device-only items (not counted in PASS/FAIL): N=1 / N=4 / entry switching with 0 crashes; repeated create/release keeps thread count stable; headset/Bluetooth media keys work.</string>
+</resources>

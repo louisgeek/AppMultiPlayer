@@ -1,0 +1,287 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+
+    <!-- #9 渲染：PlayerView 内部默认 SurfaceView；边到边由 BasePlaybackActivity 统一处理 insets -->
+    <androidx.media3.ui.PlayerView
+        android:id="@+id/player_view"
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/player_height"
+        android:background="@color/player_background" />
+
+    <LinearLayout
+        android:id="@+id/url_row"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <EditText
+            android:id="@+id/input_url"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="@dimen/margin_horizontal"
+            android:hint="@string/hint_url"
+            android:importantForAutofill="no"
+            android:inputType="textUri"
+            android:singleLine="true" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/controls_row"
+        style="?android:attr/buttonBarStyle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="@dimen/margin_horizontal"
+        android:orientation="horizontal">
+
+        <Button
+            android:id="@+id/btn_play"
+            style="?android:attr/buttonBarButtonStyle"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:minHeight="@dimen/button_min_height"
+            android:text="@string/btn_play" />
+
+        <Button
+            android:id="@+id/btn_seek_back"
+            style="?android:attr/buttonBarButtonStyle"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:minHeight="@dimen/button_min_height"
+            android:text="@string/btn_seek_back" />
+
+        <Button
+            android:id="@+id/btn_seek_forward"
+            style="?android:attr/buttonBarButtonStyle"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:minHeight="@dimen/button_min_height"
+            android:text="@string/btn_seek_forward" />
+
+        <Button
+            android:id="@+id/btn_stop"
+            style="?android:attr/buttonBarButtonStyle"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:minHeight="@dimen/button_min_height"
+            android:text="@string/btn_stop" />
+
+        <Button
+            android:id="@+id/btn_retry"
+            style="?android:attr/buttonBarButtonStyle"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:minHeight="@dimen/button_min_height"
+            android:text="@string/btn_retry" />
+    </LinearLayout>
+
+    <!-- #18 多路入口：常驻可见，2/3/4 路启动按钮必须可点（此前在 GONE 区内导致无法进入多路模式） -->
+    <LinearLayout
+        android:id="@+id/multi_entry"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="@dimen/margin_horizontal"
+            android:text="@string/multi_section_title"
+            android:textStyle="bold" />
+
+        <LinearLayout
+            style="?android:attr/buttonBarStyle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="@dimen/margin_horizontal"
+            android:orientation="horizontal">
+
+            <!-- N=1 不再从多路入口进入：要放 1 路请回「单路基准」，MultiPlayerManager 的 N=1 分支仅作白盒守卫 -->
+            <Button
+                android:id="@+id/btn_stream_2"
+                style="?android:attr/buttonBarButtonStyle"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:minHeight="@dimen/button_min_height"
+                android:text="@string/btn_stream_2" />
+
+            <Button
+                android:id="@+id/btn_stream_3"
+                style="?android:attr/buttonBarButtonStyle"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:minHeight="@dimen/button_min_height"
+                android:text="@string/btn_stream_3" />
+
+            <Button
+                android:id="@+id/btn_stream_4"
+                style="?android:attr/buttonBarButtonStyle"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:minHeight="@dimen/button_min_height"
+                android:text="@string/btn_stream_4" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- #18-21 多路运行区：默认隐藏，启动多路后显示并隐藏单路区块与入口行 -->
+    <LinearLayout
+        android:id="@+id/multi_section"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <LinearLayout
+            style="?android:attr/buttonBarStyle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="@dimen/margin_horizontal"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btn_multi_play"
+                style="?android:attr/buttonBarButtonStyle"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:minHeight="@dimen/button_min_height"
+                android:text="@string/btn_multi_play" />
+
+            <Button
+                android:id="@+id/btn_multi_pause"
+                style="?android:attr/buttonBarButtonStyle"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:minHeight="@dimen/button_min_height"
+                android:text="@string/btn_multi_pause" />
+
+            <Button
+                android:id="@+id/btn_multi_stop"
+                style="?android:attr/buttonBarButtonStyle"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:minHeight="@dimen/button_min_height"
+                android:text="@string/btn_multi_stop" />
+        </LinearLayout>
+
+        <LinearLayout
+            style="?android:attr/buttonBarStyle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="@dimen/margin_horizontal"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btn_multi_seek_back"
+                style="?android:attr/buttonBarButtonStyle"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:contentDescription="@string/cd_multi_seek_back"
+                android:minHeight="@dimen/button_min_height"
+                android:text="@string/btn_multi_seek_back" />
+
+            <Button
+                android:id="@+id/btn_multi_seek_forward"
+                style="?android:attr/buttonBarButtonStyle"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:contentDescription="@string/cd_multi_seek_forward"
+                android:minHeight="@dimen/button_min_height"
+                android:text="@string/btn_multi_seek_forward" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/multi_status_text"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="@dimen/margin_horizontal"
+            android:layout_marginTop="@dimen/margin_top_small"
+            android:accessibilityLiveRegion="polite"
+            android:textColor="@color/status_ok"
+            android:textSize="@dimen/status_text_size"
+            android:textStyle="bold" />
+
+        <!-- 逐路画面格：代码动态生成（PlayerView + 逐路状态 TextView），小屏可滚动 -->
+        <!-- 单层嵌套权重：multi_section 靠权重占满剩余高度，ScrollView 再靠权重吃满该区域；
+             层级固定且只有一层，性能影响可忽略，显式抑制 lint -->
+        <ScrollView
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:scrollbars="vertical"
+            tools:ignore="NestedWeights">
+
+            <LinearLayout
+                android:id="@+id/multi_cells"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+        </ScrollView>
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/presets_section"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="@dimen/margin_horizontal"
+            android:text="@string/preset_title"
+            android:textStyle="bold" />
+
+        <!-- 预置测试流按钮由代码动态生成：FlowLayout 多行换行 -->
+        <com.louisgeek.appmultiplayer.FlowLayout
+            android:id="@+id/presets_flow"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingHorizontal="@dimen/margin_horizontal" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/status_text"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="@dimen/margin_horizontal"
+        android:layout_marginTop="@dimen/margin_top_small"
+        android:accessibilityLiveRegion="polite"
+        android:text="@string/status_idle"
+        android:textColor="@color/status_text"
+        android:textSize="@dimen/status_text_size"
+        android:textStyle="bold" />
+
+    <ScrollView
+        android:id="@+id/info_scroll"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <TextView
+            android:id="@+id/info_text"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="@dimen/margin_horizontal"
+            android:fontFamily="monospace"
+            android:textSize="@dimen/info_text_size" />
+    </ScrollView>
+
+</LinearLayout>

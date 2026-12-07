@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  仅 debug 变体：三个验收入口临时 exported=true，支持 README 的 adb 直达命令。
+  release 构建不合并本文件，入口收敛为仅 EntryActivity（MAIN/LAUNCHER）导出。
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <application>
+        <activity
+            android:name=".SinglePlayerActivity"
+            android:exported="true"
+            tools:replace="android:exported" />
+        <activity
+            android:name=".MultiPlayerActivity"
+            android:exported="true"
+            tools:replace="android:exported" />
+        <activity
+            android:name=".SelfCheckActivity"
+            android:exported="true"
+            tools:replace="android:exported" />
+    </application>
+
+</manifest>
