@@ -158,7 +158,8 @@ class SingleStreamEquivalenceTest {
 
                 override fun onCellRecovered(index: Int) = Unit
             }
-        assertTrue(plainListener is MultiPlayerManager.Listener)
+        // 真正验证向后兼容：未覆写的默认方法可安全调用、不抛异常。
+        plainListener.onCellTrackInfo(0, "probe")
         // RecordingListener 实现了 onCellTrackInfo，可接收直通事件（真实触发依赖播放管线，
         // 由 androidTest 的 SmokeTest 在真机覆盖）
         assertTrue(listener.trackInfoEvents.isEmpty())

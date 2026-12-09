@@ -3,9 +3,9 @@ package com.louisgeek.appmultiplayer.reporting
 import android.content.Context
 import android.util.Log
 import androidx.media3.common.util.UnstableApi
-import com.louisgeek.appplayer.core.MetricsSink
 import com.louisgeek.appmultiplayer.BuildConfig
 import com.louisgeek.appmultiplayer.CrashLogger
+import com.louisgeek.appplayer.core.MetricsSink
 
 /**
  * 崩溃上报出口：本地落盘之外的上报通道。

@@ -25,6 +25,8 @@
     <string name="playback_track_title">Selected tracks:</string>
     <string name="playback_track_video">  Video %1$d x %2$d %3$s %4$s</string>
     <string name="playback_track_audio">  Audio %1$dHz %2$dch %3$s %4$s</string>
-    <string name="playback_track_other">  Track type %1$d: %2$s</string>
+    <string name="playback_track_bitrate_unknown">bitrate unknown</string>
+    <string name="playback_track_codecs_unknown">codec unknown</string>
+    <string name="playback_track_text">  Subtitle %1$s</string>
     <string name="playback_track_none">  (no track selected)</string>
 </resources>

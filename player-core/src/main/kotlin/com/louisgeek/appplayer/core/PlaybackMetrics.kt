@@ -6,8 +6,9 @@ import androidx.media3.common.util.UnstableApi
 /**
  * 播放质量指标（进程内轻量采集，不依赖任何上报 SDK）。
  *
- * 采集点全部来自 Media3 的 `AnalyticsListener` 回调，只做计数与最近值，不做聚合运算，
- * 因此可以在播放线程安全递增（字段用 @Volatile 保证可见性）。
+ * 采集点全部来自 Media3 的 `AnalyticsListener` 回调，只做计数与最近值，不做聚合运算。
+ * 变更均发生在应用主线程（Media3 回调线程契约，单一写者），`++` 非原子操作依赖该契约；
+ * 字段用 @Volatile 保证跨线程快照读取的可见性。
  *
  * 上报接入点：`PlayerManager.Listener.onMetrics` 每 10s 或停止时发出一次快照，
  * 生产项目可在这里接 Crashlytics / Sentry / 自建埋点，替换 `Log` 输出即可。
@@ -85,6 +86,17 @@ class PlaybackMetrics {
             bytesLoaded = bytesLoaded,
             bandwidthEstimateBps = bandwidthEstimateBps,
         )
+
+    /**
+     * 重试前复位：把"失败等待期"从起播计时里剔除，并清空本次会话的卡顿计数。
+     * loadErrors 故意保留——它记录"本路曾反复失败"，是重试后仍要看到的稳定性证据。
+     */
+    fun resetForRetry() {
+        startupMs = -1L
+        rebufferCount = 0
+        droppedFrames = 0
+        audioUnderruns = 0
+    }
 
     /** 新一次 play() 前复位会话指标（保留累计值语义会在切源后失真） */
     fun resetSession() {

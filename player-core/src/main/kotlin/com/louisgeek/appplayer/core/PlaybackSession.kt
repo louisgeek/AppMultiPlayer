@@ -15,8 +15,9 @@ import androidx.media3.session.MediaSession
  * 多路形态（N>=2）不挂接：MediaSession 只能绑定一个 Player 且构建后不可换绑，
  * 与「组合层统一焦点 + 单一音源路由（点击画面切音源）」的模型冲突。
  *
- * 完整后台播放（MediaSessionService + 前台服务通知）超出本验证工程范围，
- * 需要时把本封装升级为 Service 形态即可，播放内核无需改动。
+ * 完整后台播放（MediaSessionService + 前台服务通知）由 multi-player 的 `PlaybackService` 承接；
+ * 本封装保留为「无 Service 场景的系统媒体会话入口」（如 N=1 多路音源路挂在 Activity 内），
+ * 播放内核无需改动。
  *
  * 生命周期：与挂接的 Player 同生共死——必须先 [release] 会话，再释放 Player。
  */

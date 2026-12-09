@@ -25,6 +25,8 @@
     <string name="playback_track_title">当前轨道：</string>
     <string name="playback_track_video">  视频 %1$d x %2$d %3$s %4$s</string>
     <string name="playback_track_audio">  音频 %1$dHz %2$dch %3$s %4$s</string>
-    <string name="playback_track_other">  轨道类型 %1$d: %2$s</string>
+    <string name="playback_track_bitrate_unknown">码率未知</string>
+    <string name="playback_track_codecs_unknown">编码未知</string>
+    <string name="playback_track_text">  字幕 %1$s</string>
     <string name="playback_track_none">  （未选中任何轨道）</string>
 </resources>

@@ -33,6 +33,7 @@
     <string name="multi_cell_desc_fmt" tools:ignore="PluralsCandidate">Stream %1$d tile. Tap to make it the audio source.</string>
     <string name="multi_cell_desc_audio_fmt" tools:ignore="PluralsCandidate">Stream %1$d tile. Current audio source.</string>
     <string name="multi_cell_desc_error_fmt" tools:ignore="PluralsCandidate">Stream %1$d failed. Tap to retry.</string>
+    <string name="multi_cell_degraded_fmt">Stream %1$d is network-limited; video bitrate capped to %2$d kbps.</string>
     <string name="multi_stream_clamped_fmt" tools:ignore="PluralsCandidate">Device supports up to %1$d concurrent streams (requested %2$d; degraded to capability)</string>
 
     <!-- Entry menu -->

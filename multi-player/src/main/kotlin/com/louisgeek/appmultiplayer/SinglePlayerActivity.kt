@@ -16,9 +16,9 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.media3.common.util.UnstableApi
+import com.louisgeek.appmultiplayer.databinding.ActivitySingleBinding
 import com.louisgeek.appplayer.core.PlaybackConfig
 import com.louisgeek.appplayer.core.PlayerManager
-import com.louisgeek.appmultiplayer.databinding.ActivitySingleBinding
 import kotlinx.coroutines.launch
 
 /**

@@ -2,8 +2,8 @@ package com.louisgeek.appmultiplayer
 
 import android.content.Context
 import androidx.media3.common.util.UnstableApi
-import com.louisgeek.appplayer.core.PlayerManager
 import com.louisgeek.appmultiplayer.reporting.Telemetry
+import com.louisgeek.appplayer.core.PlayerManager
 
 /**
  * 进程级单路播放宿主（app-scoped player）。

@@ -4,13 +4,14 @@ import android.app.PendingIntent
 import android.content.Intent
 import android.os.Bundle
 import android.view.View
+import android.widget.Toast
 import androidx.core.content.ContextCompat
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import com.louisgeek.appmultiplayer.databinding.ActivityMultiBinding
 import com.louisgeek.appplayer.core.PlaybackConfig
 import com.louisgeek.appplayer.core.PlaybackSession
 import com.louisgeek.appplayer.core.PlayerManager
-import com.louisgeek.appmultiplayer.databinding.ActivityMultiBinding
 
 /**
  * 多路同屏入口：N>=2 并发（#18-21），组合层单焦点 + 单音源 + 逐路错误隔离。
@@ -88,9 +89,11 @@ class MultiPlayerActivity :
         // adb 直达验收：--ei count N 进入多路同屏；--esa urls <a,b,c> 逐路指定 URL 搭配。
         // N=1 走 MultiPlayerManager 内核 N=1 分支（多路路径的 1 路测试），UI 按钮仍只提供 2/3/4
         val requestedCount = intent.getIntExtra(EXTRA_STREAM_COUNT, 0)
-        val requestedUrls = intent.getStringArrayExtra(EXTRA_MULTI_URLS)
-            ?.map { it.trim() }
-            ?.filter { it.isNotEmpty() }
+        val requestedUrls =
+            intent
+                .getStringArrayExtra(EXTRA_MULTI_URLS)
+                ?.map { it.trim() }
+                ?.filter { it.isNotEmpty() }
         if (requestedCount >= 1) {
             startMulti(
                 requestedCount.coerceAtMost(PlaybackConfig.MAX_STREAM_COUNT),
@@ -107,9 +110,11 @@ class MultiPlayerActivity :
         // 与 onCreate 同一套意图参数；startMulti 自身幂等（先释放再重建，清 pendingMultiRestore），
         // 后续 onStart 见 multiManager != null 不会重复重建
         val requestedCount = intent.getIntExtra(EXTRA_STREAM_COUNT, 0)
-        val requestedUrls = intent.getStringArrayExtra(EXTRA_MULTI_URLS)
-            ?.map { it.trim() }
-            ?.filter { it.isNotEmpty() }
+        val requestedUrls =
+            intent
+                .getStringArrayExtra(EXTRA_MULTI_URLS)
+                ?.map { it.trim() }
+                ?.filter { it.isNotEmpty() }
         if (requestedCount >= 1) {
             startMulti(
                 requestedCount.coerceAtMost(PlaybackConfig.MAX_STREAM_COUNT),
@@ -317,10 +322,11 @@ class MultiPlayerActivity :
         cellGrid?.updateAllChrome(multiManager?.audioRoute ?: -1)
 
         // URL 搭配：显式传入逐路分配；不足/超出按预置流循环补齐（搭配测试可任意组合）
-        val laneUrls = urls
-            ?.filter { it.isNotEmpty() }
-            ?.takeIf { it.isNotEmpty() }
-            ?: PlaybackConfig.presetStreams.map { it.url }
+        val laneUrls =
+            urls
+                ?.filter { it.isNotEmpty() }
+                ?.takeIf { it.isNotEmpty() }
+                ?: PlaybackConfig.presetStreams.map { it.url }
         multiManager?.let { manager ->
             manager.startAll(List(manager.count) { laneUrls[it % laneUrls.size] }, playWhenReady)
         }
@@ -381,6 +387,22 @@ class MultiPlayerActivity :
         updateKeepScreenOn()
         binding.multiStatusText.setTextColor(ContextCompat.getColor(this, R.color.status_error))
         binding.multiStatusText.text = getString(R.string.multi_cell_retry_hint, index + 1)
+    }
+
+    /**
+     * #21 弱网降级提示：该路已自动收敛码率，仍继续播放，不影响其他路。
+     * 只弹一次轻提示，不打断控制条/音源状态文案。
+     */
+    override fun onCellDegraded(
+        index: Int,
+        maxVideoBitrateBps: Int,
+    ) {
+        Toast
+            .makeText(
+                this,
+                getString(R.string.multi_cell_degraded_fmt, index + 1, maxVideoBitrateBps / 1000),
+                Toast.LENGTH_SHORT,
+            ).show()
     }
 
     override fun onAudioRouteChanged(index: Int) {

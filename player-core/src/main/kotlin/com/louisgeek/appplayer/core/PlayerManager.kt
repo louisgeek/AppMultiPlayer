@@ -1,6 +1,8 @@
 package com.louisgeek.appplayer.core
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import androidx.annotation.VisibleForTesting
@@ -25,12 +27,12 @@ import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 /**
  * 播放器组装与生命周期封装（单路）。
  *
- * 模块编号对应《Android Media3 HLS 播放架构.md》（最佳实践列编号 [n] 见该文档参考资料）：
+ * 模块编号对应《Media3 HLS 播放架构.md》（最佳实践列编号 [n] 见该文档参考资料）：
  * - #1  源入口：[play] 构建 MediaItem（显式 HLS MIME），交给 MediaSource 自动路由
  * - #2  网络请求：DataSource.Factory 由 [PlaybackDataSources] 进程级单例提供，统一 UA / 超时 /
- *       跨协议重定向。官方推荐序为 HttpEngine(API 34+) > Cronet > OkHttp（[2]），内置栈在
- *       "流媒体非 app 主要功能"时可接受——本 demo 保持 DefaultHttpDataSource，换栈只改
- *       [PlaybackDataSources]，多路共享同一份工厂，不会退化成 N 份 engine
+ *       跨协议重定向。官方推荐序为 HttpEngine(API 34+) > Cronet > OkHttp（[2]）——本 demo 取
+ *       OkHttp（无 GMS 兜底路径、增量 <1MB），换栈只改 [PlaybackDataSources]，多路共享同一份
+ *       工厂，不会退化成 N 份 engine
  * - #3  Playlist 解析：media3-exoplayer-hls 在 classpath 时 DefaultMediaSourceFactory
  *       自动装配 HlsMediaSource（内置 HlsPlaylistParser，master/media playlist 通吃）
  * - #4  选流/ABR：DefaultTrackSelector，按带宽 / 设备能力自动切换 variant；
@@ -42,7 +44,8 @@ import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
  * - #8  同步判定：内置 MediaClock（音频时钟为主），无需定制
  * - #11~#13 音频链路：AudioAttributes + 焦点接管 + BecomingNoisy；
  *       AudioTrack 供数 / offload / 设备路由由 DefaultAudioSink 内置处理
- * - #14 缓冲节流：[loadControl] 各水位由 [bufferParams] 注入（单路显式配置 30s / 60s，[10]）
+ * - #14 缓冲节流：[loadControl] 各水位由 [bufferParams] 注入（单路显式配置 20s/20s drip-feeding，
+ *       起播/重缓冲 1.5s，见 [PlaybackConfig.SINGLE_STREAM_BUFFER]，[10]）
  * - #15 Seek：[Player.seekBack]/[Player.seekForward] 用 Builder 注入的步长
  * - #16 状态机：Listener 把 IDLE/BUFFERING/READY/ENDED + playWhenReady 汇总成状态文案；
  *       ERROR_CODE_BEHIND_LIVE_WINDOW 按官方建议自动 seekToDefaultPosition + prepare 恢复（[5]）
@@ -204,6 +207,18 @@ class PlayerManager(
     /** 首帧是否已打点，一次 play 只记首个首帧 */
     private var firstFrameLogged = false
 
+    /** 播放中周期打点（默认 10s）：长时播放的中途劣化不再等到 stop 才可见（监控契约） */
+    private val metricsHandler = Handler(Looper.getMainLooper())
+
+    private val metricsTicker =
+        object : Runnable {
+            override fun run() {
+                if (isReleased || !exoPlayer.playWhenReady) return
+                publishMetrics()
+                metricsHandler.postDelayed(this, PlaybackConfig.METRICS_PUBLISH_INTERVAL_MS)
+            }
+        }
+
     private val playerListener =
         object : Player.Listener {
             // #16 状态机：三个入口共同决定状态文案
@@ -264,6 +279,8 @@ class PlayerManager(
         // 连续失败时 currentPosition 可能已归 0（STATE_IDLE 且 timeline 为空），
         // 此时保留上一次记录的落点，避免重试回 0（评审 #5）
         retryPositionMs = resolveRetryPosition(currentPositionMs, retryPositionMs)
+        // 错误后不再周期打点：状态已稳定为错误，等 retry/play 重新启动 ticker
+        stopMetricsTicker()
         val message = texts.error(error)
         errorMessage = message
         notifyError(message)
@@ -372,22 +389,26 @@ class PlayerManager(
         loadAndPrepare(url, startPositionMs)
         if (playWhenReady) exoPlayer.play() else exoPlayer.pause()
         this.retryPlayWhenReady = playWhenReady
+        if (playWhenReady) startMetricsTicker() else stopMetricsTicker()
     }
 
     fun pause() {
         assertNotReleased()
         exoPlayer.pause()
         retryPlayWhenReady = false
+        stopMetricsTicker()
     }
 
     fun resume() {
         assertNotReleased()
         exoPlayer.play()
         retryPlayWhenReady = true
+        startMetricsTicker()
     }
 
     fun stop() {
         assertNotReleased()
+        stopMetricsTicker()
         publishMetrics()
         clearErrorState()
         exoPlayer.stop()
@@ -437,6 +458,22 @@ class PlayerManager(
     }
 
     /**
+     * #21 弱网降级：为单路设置视频码率上限（bps）。
+     *
+     * 由 [MultiPlayerManager] 在某路持续重缓冲时调用：DefaultTrackSelector 会在下一次选轨时
+     * 收敛到不超过上限的 variant；单码率流无 variant 可降时该约束无副作用（不会打断播放）。
+     */
+    fun capVideoBitrate(maxBitrateBps: Int) {
+        assertNotReleased()
+        val params =
+            exoPlayer.trackSelectionParameters
+                .buildUpon()
+                .setMaxVideoBitrate(maxBitrateBps)
+                .build()
+        exoPlayer.setTrackSelectionParameters(params)
+    }
+
+    /**
      * #21 降级重试：错误后该路进入 STATE_IDLE，按官方建议（[5]）单独 prepare() 重试，
      * 不影响其他路。重载当前地址、从出错位置继续，并恢复进入错误前的播放意图（[21]）。
      */
@@ -446,14 +483,22 @@ class PlayerManager(
         // 以 Player 当前播放意图为准：通知栏/系统媒体键可能绕过 PlayerManager 直接 pause/play
         val wasPlaying = exoPlayer.playWhenReady
         clearErrorState()
+        // 重试是一次新的起播：起播计时/卡顿计数重新计量，避免把失败等待期算进 startupMs；
+        // loadErrors 保留为"本路曾反复失败"的累计证据（监控需要）。
+        metrics.resetForRetry()
+        playStartElapsedMs = if (wasPlaying) SystemClock.elapsedRealtime() else 0L
+        readyLogged = false
+        firstFrameLogged = false
         loadAndPrepare(url, retryPositionMs)
         if (wasPlaying) exoPlayer.play()
         retryPlayWhenReady = wasPlaying
+        if (wasPlaying) startMetricsTicker() else stopMetricsTicker()
     }
 
     /** #17 生命周期：幂等 release，之后所有操作被 [assertNotReleased] 拦截 */
     fun release() {
         if (isReleased) return
+        stopMetricsTicker()
         isReleased = true
         publishMetrics()
         exoPlayer.removeListener(playerListener)
@@ -501,7 +546,13 @@ class PlayerManager(
         // 错误文案粘滞：Media3 的 onPlayerError 之后紧跟的 STATE_IDLE 不能覆盖错误信息
         if (errorMessage != null) return
         if (playbackState == Player.STATE_BUFFERING && readyLogged) metrics.recordRebuffer()
-        if (playbackState == Player.STATE_READY) publishMetrics()
+        if (playbackState == Player.STATE_READY) {
+            publishMetrics()
+            // 播完再 seek 回放（ENDED→BUFFERING→READY）时恢复周期打点
+            if (exoPlayer.playWhenReady) startMetricsTicker()
+        }
+        // 播放结束不再周期打点，避免每 10s 重复上报同一份终态快照
+        if (playbackState == Player.STATE_ENDED) stopMetricsTicker()
         val summary = texts.status(playbackState, exoPlayer.isPlaying)
         listeners.toList().forEach { it.onStatusChanged(summary) }
     }
@@ -516,6 +567,16 @@ class PlayerManager(
 
     private fun notifyErrorCleared() {
         listeners.toList().forEach { it.onErrorCleared() }
+    }
+
+    /** 播放意图为 true 时启动周期打点；重复调用先清掉旧任务，避免多份定时器叠加 */
+    private fun startMetricsTicker() {
+        metricsHandler.removeCallbacks(metricsTicker)
+        metricsHandler.postDelayed(metricsTicker, PlaybackConfig.METRICS_PUBLISH_INTERVAL_MS)
+    }
+
+    private fun stopMetricsTicker() {
+        metricsHandler.removeCallbacks(metricsTicker)
     }
 
     /** 输出并分发一次指标快照：sink 负责上报（默认 logcat），Listener 供 UI 展示 */

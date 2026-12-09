@@ -39,7 +39,7 @@ import java.io.File
  */
 @UnstableApi
 object PlaybackDataSources {
-    /** 缓存上限：256 MB，按 LRU 淘汰；时间优先缓冲下单路 60s 约 75 MB，留足余量 */
+    /** 缓存上限：256 MB，按 LRU 淘汰；时间优先缓冲下多路总量 60s 约 75 MB（10 Mbps 口径），留足余量 */
     private const val CACHE_MAX_BYTES = 256L * 1024 * 1024
 
     private const val CACHE_DIR_NAME = "media3-cache"

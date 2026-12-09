@@ -4,26 +4,32 @@ import android.content.Context
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.os.Build
+import android.util.Log
 import androidx.annotation.VisibleForTesting
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import com.louisgeek.appplayer.core.DecoderCapabilityProbe
 import com.louisgeek.appplayer.core.PlaybackConfig
+import com.louisgeek.appplayer.core.PlaybackMetrics
 import com.louisgeek.appplayer.core.PlayerManager
 
 /**
  * 多路并发播放管理（对应架构文档 #18-21 与最佳实践列）。
  *
- * 模块编号对应《Android Media3 HLS 播放架构.md》（[n] 见该文档参考资料）：
+ * 模块编号对应《Media3 HLS 播放架构.md》（[n] 见该文档参考资料）：
  * - #18 多路源入口：每路独立 Player + setMediaItem。官方没有跨 Player 同步组合层（[7][15]），
  *       本类是应用层组合：统一生命周期、联动控制、音源路由
  * - #14 多路缓冲：按路数缩水 LoadControl（[PlaybackConfig.bufferForStreamCount]），
- *       避免 N 路各持 50s 造成内存与带宽放大（[10]）
+ *       避免 N 路各持全量水位（官方默认 min=max=50s）造成内存与带宽放大（[10]）
  * - #19 多路同步组：play/pause/seek 对全部路串行下发（主线程循环，天然串行）。
  *       起播存在各路就绪时间差；帧级同步需自建共享时钟（官方明确 SurfaceTexture 时间戳
  *       不可跨实例比较 [11]），超出本 demo 范围
  * - #21 多路降级：每路独立 Player.Listener，一路错误只影响该路（其自身进入可恢复路径），
- *       其余路继续；音频始终只启用一路（其余 volume=0，[21]），点击画面切换音源。
+ *       其余路继续；某一"路"持续重缓冲（≥ [PlaybackConfig.MULTI_DEGRADE_REBUFFER_THRESHOLD] 次）
+ *       时对该路单独收敛视频码率上限（[PlaybackConfig.MULTI_DEGRADE_MAX_VIDEO_BITRATE_BPS]），
+ *       并上报 UI 提示——弱网下先保连续播放，不拖累其他路；音频始终只启用一路
+ *       （其余路用 TrackSelectionParameters 真正禁用音频轨道、不再解码供数，volume 归零双保险，[21]），
+ *       点击画面切换音源。
  *       关键：N>=2 时音频焦点由本组合层统一持有，单路实例一律 handleAudioFocus=false——
  *       N 个 Player 各自请求 AUDIOFOCUS_GAIN 会互相 LOSS，后请求者一起播就把先请求者打断。
  *       N=1 时焦点交回唯一的 ExoPlayer 自管、轨道详情直通 UI——与 AppPlayer 单路完全同一条
@@ -72,6 +78,15 @@ class MultiPlayerManager(
             index: Int,
             info: String,
         ) {}
+
+        /**
+         * 某一路因持续重缓冲被自动降码率（#21 弱网降级）。
+         * 默认空实现，既有调用方无需改动。
+         */
+        fun onCellDegraded(
+            index: Int,
+            maxVideoBitrateBps: Int,
+        ) {}
     }
 
     /** 实际路数（夹取到 [PlaybackConfig.MAX_STREAM_COUNT] 内） */
@@ -107,6 +122,9 @@ class MultiPlayerManager(
 
     private val players: List<PlayerManager>
 
+    /** #21 每路的弱网降级标记：同一路只降一次，避免反复改选轨参数 */
+    private val degradedLanes: BooleanArray
+
     /** #21 音频焦点：组合层只持一个焦点，N 路共享（仅 N>=2 时启用） */
     private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     private var focusRequest: AudioFocusRequest? = null
@@ -125,6 +143,7 @@ class MultiPlayerManager(
         val n = requestedStreamCount.coerceIn(1, effectiveMax)
         focusOwnedByComposition = n >= 2
         resumeIntents = BooleanArray(n)
+        degradedLanes = BooleanArray(n)
         players = buildPlayers(context, n)
         // 初始音源路直接落状态，不经 setAudioRoute——构造期不回调 listener（评审 #3），
         // 初始音源提示文案由调用方在创建后显式设置
@@ -162,7 +181,35 @@ class MultiPlayerManager(
             override fun onErrorCleared() {
                 listener.onCellRecovered(index)
             }
+
+            // 周期/就绪快照都经过这里：用重缓冲计数判断该路是否弱网（#21）
+            override fun onMetrics(snapshot: PlaybackMetrics.Snapshot) {
+                maybeDegradeLane(index, snapshot)
+            }
         }
+
+    /**
+     * #21 弱网降级：往下一档
+     * 1. 该路重缓冲达到阈值且尚未降级 → 收敛该路视频码率上限（单码率流无副作用）；
+     * 2. 通知 UI 提示用户（已有 toast/状态提示由壳层决定），不打断其他路。
+     * 只在主线程（PlayerManager 的投递线程）执行。
+     */
+    private fun maybeDegradeLane(
+        index: Int,
+        snapshot: PlaybackMetrics.Snapshot,
+    ) {
+        // release 时也会发一次终态快照：此时 PlayerManager 已释放，不能再改选轨参数
+        if (isReleased) return
+        val cap = degradeCapFor(snapshot.rebufferCount) ?: return
+        if (degradedLanes.getOrElse(index) { true }) return
+        degradedLanes[index] = true
+        players[index].capVideoBitrate(cap)
+        Log.i(
+            DEGRADE_TAG,
+            "lane=${index + 1} rebuffer=${snapshot.rebufferCount} capBps=$cap",
+        )
+        listener.onCellDegraded(index, cap)
+    }
 
     // ── #18 多路源入口：URL 按路号循环分配预置流 ──
     fun startAll(
@@ -361,5 +408,18 @@ class MultiPlayerManager(
 
     private fun assertNotReleased() {
         check(!isReleased) { "MultiPlayerManager 已 release，不能再操作（#17 生命周期）" }
+    }
+
+    internal companion object {
+        /** 弱网降级日志 tag（真机验收脚本按该 tag 断言降级动作已发生） */
+        const val DEGRADE_TAG = "AppPlayerDegrade"
+
+        /** 纯函数守卫：重缓冲次数 → 需要施加的视频码率上限（null = 不降级） */
+        internal fun degradeCapFor(rebufferCount: Int): Int? =
+            if (rebufferCount >= PlaybackConfig.MULTI_DEGRADE_REBUFFER_THRESHOLD) {
+                PlaybackConfig.MULTI_DEGRADE_MAX_VIDEO_BITRATE_BPS
+            } else {
+                null
+            }
     }
 }

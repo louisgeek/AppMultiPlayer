@@ -2,11 +2,11 @@ package com.louisgeek.appmultiplayer
 
 import android.os.Bundle
 import androidx.media3.common.util.UnstableApi
-import com.louisgeek.appplayer.core.PlaybackConfig
 import com.louisgeek.appmultiplayer.databinding.ActivityEntryBinding
 import com.louisgeek.appmultiplayer.databinding.ActivityMultiBinding
 import com.louisgeek.appmultiplayer.databinding.ActivitySelfCheckBinding
 import com.louisgeek.appmultiplayer.databinding.ActivitySingleBinding
+import com.louisgeek.appplayer.core.PlaybackConfig
 
 /**
  * 一致性自检：只跑纯本地守卫（无需真机、无网络），逐条输出 PASS / FAIL。

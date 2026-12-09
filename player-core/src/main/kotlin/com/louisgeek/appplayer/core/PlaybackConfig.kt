@@ -3,7 +3,7 @@ package com.louisgeek.appplayer.core
 /**
  * 播放配置集中处。
  *
- * 模块编号对应《Android Media3 HLS 播放架构.md》：
+ * 模块编号对应《Media3 HLS 播放架构.md》：
  * - #2  网络请求：超时与 User-Agent
  * - #14 缓冲节流：DefaultLoadControl 各水位时长
  * - #15 Seek：步长
@@ -48,6 +48,19 @@ object PlaybackConfig {
 
     /** 多路并发上限：受设备硬件解码器数量限制 */
     const val MAX_STREAM_COUNT = 4
+
+    // ── 监控：周期指标 ──
+
+    /** 播放中指标快照间隔：长时播放中途劣化必须可观测（不依赖 stop 才上报） */
+    const val METRICS_PUBLISH_INTERVAL_MS = 10_000L
+
+    // ── #21 弱网降级：多路单路持续重缓冲时的码率收敛 ──
+
+    /** 某路重缓冲次数达到该阈值即视为"该路网络不足"，触发单路降码率（每路只降一次） */
+    const val MULTI_DEGRADE_REBUFFER_THRESHOLD = 3
+
+    /** 降级后的单路视频码率上限（1 Mbps）：优先保连续播放，画质让位于不卡顿 */
+    const val MULTI_DEGRADE_MAX_VIDEO_BITRATE_BPS = 1_000_000
 
     /** 多路 min 水位保底：再低会导致起播/重缓冲过于敏感 */
     private const val MULTI_MIN_BUFFER_FLOOR_MS = 10_000

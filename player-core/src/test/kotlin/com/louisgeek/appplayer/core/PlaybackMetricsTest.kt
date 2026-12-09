@@ -54,6 +54,25 @@ class PlaybackMetricsTest {
     }
 
     @Test
+    fun `retry reset clears session counters but keeps load errors`() {
+        val metrics = PlaybackMetrics()
+        metrics.recordStartup(900L)
+        metrics.recordRebuffer()
+        metrics.recordDroppedFrames(2)
+        metrics.recordAudioUnderrun()
+        metrics.recordLoadError()
+        metrics.resetForRetry()
+
+        val snapshot = metrics.snapshot()
+        assertEquals(-1L, snapshot.startupMs)
+        assertEquals(0, snapshot.rebufferCount)
+        assertEquals(0, snapshot.droppedFrames)
+        assertEquals(0, snapshot.audioUnderruns)
+        // 失败证据保留：重试后仍能看出该路曾反复失败
+        assertEquals(1, snapshot.loadErrors)
+    }
+
+    @Test
     fun `analytics events map to the right counters`() {
         val metrics = PlaybackMetrics()
         metrics.onAnalyticsEvent(PlaybackMetrics.AnalyticsEvent.DroppedFrames(4))

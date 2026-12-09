@@ -77,6 +77,9 @@ class PlaybackTexts(
         for (group in tracks.groups) {
             for (i in 0 until group.length) {
                 if (!group.isTrackSelected(i)) continue
+                // 元数据轨（ID3/emsg 等，type=5）与未知轨对用户无意义，不展示；
+                // 否则轨道详情会出现 “轨道类型 5: ?” 这类内部编号噪声。
+                if (group.type == C.TRACK_TYPE_METADATA || group.type == C.TRACK_TYPE_UNKNOWN) continue
                 any = true
                 val f = group.getTrackFormat(i)
                 val bitrate = describeBitrate(f.bitrate)
@@ -87,7 +90,7 @@ class PlaybackTexts(
                                 R.string.playback_track_video,
                                 f.width,
                                 f.height,
-                                f.codecs ?: "?",
+                                f.codecs ?: context.getString(R.string.playback_track_codecs_unknown),
                                 bitrate,
                             ),
                         )
@@ -98,15 +101,21 @@ class PlaybackTexts(
                                 R.string.playback_track_audio,
                                 f.sampleRate,
                                 f.channelCount,
-                                f.codecs ?: "?",
+                                f.codecs ?: context.getString(R.string.playback_track_codecs_unknown),
                                 bitrate,
                             ),
                         )
 
-                    else ->
+                    C.TRACK_TYPE_TEXT ->
                         sb.append('\n').append(
-                            context.getString(R.string.playback_track_other, group.type, f.codecs ?: "?"),
+                            context.getString(
+                                R.string.playback_track_text,
+                                f.label ?: f.language ?: context.getString(R.string.playback_track_codecs_unknown),
+                            ),
                         )
+
+                    // 其余类型（metadata / 未知）不展示内部编号
+                    else -> continue
                 }
             }
         }
@@ -114,5 +123,10 @@ class PlaybackTexts(
         return sb.toString()
     }
 
-    private fun describeBitrate(bitrate: Int): String = if (bitrate == Format.NO_VALUE) "?" else "${bitrate / 1000}kbps"
+    private fun describeBitrate(bitrate: Int): String =
+        if (bitrate == Format.NO_VALUE) {
+            context.getString(R.string.playback_track_bitrate_unknown)
+        } else {
+            "${bitrate / 1000}kbps"
+        }
 }

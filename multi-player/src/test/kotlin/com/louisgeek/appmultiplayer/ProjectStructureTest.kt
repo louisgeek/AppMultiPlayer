@@ -76,6 +76,22 @@ class ProjectStructureTest {
     }
 
     @Test
+    fun `documented deliverables exist and doc counts match`() {
+        val root = projectRoot()
+        // README 承诺的验收链路必须可复现：脚本/签名模板/CI 配置缺一不可
+        listOf(
+            "scripts/scenario_check.py",
+            "keystore.properties.example",
+            ".github/workflows/ci.yml",
+        ).forEach { path ->
+            assertTrue("README 引用的 $path 必须存在", File(root, path).isFile)
+        }
+        val readme = File(root, "README.md").readText()
+        assertTrue("README 必须指向真机验收脚本", readme.contains("scenario_check.py"))
+        assertFalse("自检项数文档已对齐八项，不得回退成七项", readme.contains("七项"))
+    }
+
+    @Test
     fun `legacy single screen does not come back`() {
         val hits = sourceFiles("multi-player/src", "MainActivity.kt")
         assertTrue("旧 MainActivity 不得回流：$hits", hits.isEmpty())

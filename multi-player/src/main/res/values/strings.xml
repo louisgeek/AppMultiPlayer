@@ -33,6 +33,7 @@
     <string name="multi_cell_desc_fmt">第 %1$d 路画面，点击切换为音源</string>
     <string name="multi_cell_desc_audio_fmt">第 %1$d 路画面，当前音源</string>
     <string name="multi_cell_desc_error_fmt">第 %1$d 路加载失败，点击重试</string>
+    <string name="multi_cell_degraded_fmt">第 %1$d 路网络不足，已自动降码率至 %2$d kbps</string>
     <string name="multi_stream_clamped_fmt">设备解码器最多支持 %1$d 路并发（请求 %2$d 路，已按能力降级）</string>
 
     <!-- 三入口菜单 -->
