@@ -43,6 +43,7 @@ class PlaybackMetricsTest {
         metrics.recordDroppedFrames(5)
         metrics.recordAudioUnderrun()
         metrics.recordLoadError()
+        metrics.recordBandwidth(4096L, 6_000_000L)
         metrics.resetSession()
 
         val snapshot = metrics.snapshot()
@@ -51,6 +52,9 @@ class PlaybackMetricsTest {
         assertEquals(0, snapshot.droppedFrames)
         assertEquals(0, snapshot.audioUnderruns)
         assertEquals(0, snapshot.loadErrors)
+        // 会话累计量不得跨 play() 残留冒充新会话数据
+        assertEquals(0L, snapshot.bytesLoaded)
+        assertEquals(0L, snapshot.bandwidthEstimateBps)
     }
 
     @Test
@@ -61,6 +65,7 @@ class PlaybackMetricsTest {
         metrics.recordDroppedFrames(2)
         metrics.recordAudioUnderrun()
         metrics.recordLoadError()
+        metrics.recordBandwidth(4096L, 6_000_000L)
         metrics.resetForRetry()
 
         val snapshot = metrics.snapshot()
@@ -68,6 +73,9 @@ class PlaybackMetricsTest {
         assertEquals(0, snapshot.rebufferCount)
         assertEquals(0, snapshot.droppedFrames)
         assertEquals(0, snapshot.audioUnderruns)
+        // 带宽累计随新会话清零，只有失败证据（loadErrors）保留
+        assertEquals(0L, snapshot.bytesLoaded)
+        assertEquals(0L, snapshot.bandwidthEstimateBps)
         // 失败证据保留：重试后仍能看出该路曾反复失败
         assertEquals(1, snapshot.loadErrors)
     }

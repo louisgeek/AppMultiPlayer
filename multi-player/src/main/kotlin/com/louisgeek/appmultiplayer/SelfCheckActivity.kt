@@ -125,7 +125,11 @@ class SelfCheckActivity : BasePlaybackActivity() {
                     Class.forName(PlaybackService::class.java.name)
                     "MediaSessionService 已装配（前台通知/媒体键）"
                 },
-                "四入口装配（无旧 MainActivity）" to {
+                "四入口装配与 applicationId（无旧 MainActivity）" to {
+                    expect(
+                        packageName == "com.louisgeek.appmultiplayer",
+                        "applicationId 不符：$packageName",
+                    )
                     listOf(
                         EntryActivity::class.java,
                         SinglePlayerActivity::class.java,
@@ -156,23 +160,20 @@ class SelfCheckActivity : BasePlaybackActivity() {
                     )
                     "entry / single / multi / self_check 全部可 inflate"
                 },
-                "单 app 身份与四入口类可加载" to {
-                    expect(
-                        packageName == "com.louisgeek.appmultiplayer",
-                        "applicationId 不符：$packageName",
-                    )
-                    val classes =
-                        listOf(
-                            EntryActivity::class.java,
-                            SinglePlayerActivity::class.java,
-                            MultiPlayerActivity::class.java,
-                            SelfCheckActivity::class.java,
+                "多路缓冲总量守恒 N=2..4（60s 总预算 + min 保底/余量）" to {
+                    for (n in 2..PlaybackConfig.MAX_STREAM_COUNT) {
+                        val params = PlaybackConfig.bufferForStreamCount(n)
+                        expect(
+                            n * params.maxBufferMs == PlaybackConfig.MULTI_TOTAL_MAX_BUDGET_MS,
+                            "N=$n max 总量 ${n * params.maxBufferMs}ms != 总预算 " +
+                                "${PlaybackConfig.MULTI_TOTAL_MAX_BUDGET_MS}ms",
                         )
-                    val names = listOf("EntryActivity", "SinglePlayerActivity", "MultiPlayerActivity", "SelfCheckActivity")
-                    classes.forEachIndexed { i, cls ->
-                        expect(cls.simpleName == names[i], "入口类不符：${cls.simpleName} != ${names[i]}")
+                        expect(
+                            params.maxBufferMs >= params.minBufferMs + 5_000,
+                            "N=$n max/min 余量不足 5s：${params.maxBufferMs}/${params.minBufferMs}",
+                        )
                     }
-                    "applicationId=$packageName，四入口类均可加载"
+                    "N=2..4 max 之和恒为 60s，min 保底且留 5s 余量"
                 },
             )
 

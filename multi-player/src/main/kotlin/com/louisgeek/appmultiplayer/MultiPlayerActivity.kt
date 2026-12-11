@@ -88,17 +88,9 @@ class MultiPlayerActivity :
 
         // adb 直达验收：--ei count N 进入多路同屏；--esa urls <a,b,c> 逐路指定 URL 搭配。
         // N=1 走 MultiPlayerManager 内核 N=1 分支（多路路径的 1 路测试），UI 按钮仍只提供 2/3/4
-        val requestedCount = intent.getIntExtra(EXTRA_STREAM_COUNT, 0)
-        val requestedUrls =
-            intent
-                .getStringArrayExtra(EXTRA_MULTI_URLS)
-                ?.map { it.trim() }
-                ?.filter { it.isNotEmpty() }
+        val (requestedCount, requestedUrls) = parseDirectLaunch(intent)
         if (requestedCount >= 1) {
-            startMulti(
-                requestedCount.coerceAtMost(PlaybackConfig.MAX_STREAM_COUNT),
-                urls = requestedUrls,
-            )
+            startMulti(requestedCount, urls = requestedUrls)
         }
     }
 
@@ -109,17 +101,9 @@ class MultiPlayerActivity :
         if (!::binding.isInitialized) return
         // 与 onCreate 同一套意图参数；startMulti 自身幂等（先释放再重建，清 pendingMultiRestore），
         // 后续 onStart 见 multiManager != null 不会重复重建
-        val requestedCount = intent.getIntExtra(EXTRA_STREAM_COUNT, 0)
-        val requestedUrls =
-            intent
-                .getStringArrayExtra(EXTRA_MULTI_URLS)
-                ?.map { it.trim() }
-                ?.filter { it.isNotEmpty() }
+        val (requestedCount, requestedUrls) = parseDirectLaunch(intent)
         if (requestedCount >= 1) {
-            startMulti(
-                requestedCount.coerceAtMost(PlaybackConfig.MAX_STREAM_COUNT),
-                urls = requestedUrls,
-            )
+            startMulti(requestedCount, urls = requestedUrls)
         }
     }
 
@@ -416,7 +400,23 @@ class MultiPlayerActivity :
         cellGrid?.setKeepScreenOn(multiManager?.isAnyPlaying == true)
     }
 
-    private companion object {
+    internal companion object {
+        /**
+         * adb 直达参数解析（onCreate/onNewIntent 共用同一口径，避免两处漂移）：
+         * count 夹取到 [0, MAX_STREAM_COUNT]（负数/缺失为 0 表示不直达）；
+         * urls 逐项 trim 并滤除空白项，缺失时为 null（由 startMulti 回退预置流循环）。
+         */
+        @androidx.annotation.VisibleForTesting
+        internal fun parseDirectLaunch(intent: Intent): Pair<Int, List<String>?> {
+            val count = intent.getIntExtra(EXTRA_STREAM_COUNT, 0).coerceIn(0, PlaybackConfig.MAX_STREAM_COUNT)
+            val urls =
+                intent
+                    .getStringArrayExtra(EXTRA_MULTI_URLS)
+                    ?.map { it.trim() }
+                    ?.filter { it.isNotEmpty() }
+            return count to urls
+        }
+
         const val EXTRA_STREAM_COUNT = "count"
 
         /** adb 直达：`--esa urls <a,b,c>` 逐路指定 URL（搭配测试；逗号分隔，按路序分配） */

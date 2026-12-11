@@ -15,6 +15,7 @@ import androidx.media3.datasource.cache.SimpleCache
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import okhttp3.OkHttpClient
 import java.io.File
+import java.io.IOException
 
 /**
  * #2 网络请求 + 回放缓存：全进程共享**单个** DataSource.Factory。
@@ -122,13 +123,21 @@ object PlaybackDataSources {
 }
 
 /**
+ * 是否为 HLS playlist 路径（按 URI path 判定，query 不影响；大小写不敏感）。
+ * 纯函数：路由决策与单元测试共用同一口径，避免测试复制实现。
+ */
+@VisibleForTesting
+internal fun isPlaylistPath(path: String?): Boolean = path?.endsWith(".m3u8", ignoreCase = true) == true
+
+/**
  * 按请求路径分流：`.m3u8`（playlist）走直连，分片走缓存。
  *
  * `CacheDataSource` 的缓存键在 open 时确定，无法直接"跳过某类 URI"；
  * 这里在 DataSource 层做一次路由，避免直播 playlist 被缓存成静态内容。
  */
 @UnstableApi
-private class RoutingDataSource(
+@VisibleForTesting
+internal class RoutingDataSource(
     private val cached: DataSource,
     private val direct: DataSource,
 ) : DataSource {
@@ -140,16 +149,21 @@ private class RoutingDataSource(
     }
 
     override fun open(dataSpec: DataSpec): Long {
-        val path = dataSpec.uri.path.orEmpty()
-        delegate = if (path.endsWith(".m3u8", ignoreCase = true)) direct else cached
-        return delegate!!.open(dataSpec)
+        val chosen = if (isPlaylistPath(dataSpec.uri.path)) direct else cached
+        // 同一实例若未 close 就再次 open，先关旧委托避免内层连接泄漏
+        delegate?.close()
+        delegate = chosen
+        return chosen.open(dataSpec)
     }
 
     override fun read(
         buffer: ByteArray,
         offset: Int,
         length: Int,
-    ): Int = delegate!!.read(buffer, offset, length)
+    ): Int =
+        // DataSource 契约：未 open（或已 close）时 read 应抛 IOException 而非 NPE，
+        // 调用方（Loader）对 IOException 有既定恢复路径，NPE 会直接崩播放线程
+        (delegate ?: throw IOException("RoutingDataSource.read() called before open()")).read(buffer, offset, length)
 
     override fun getUri(): Uri? = delegate?.uri
 

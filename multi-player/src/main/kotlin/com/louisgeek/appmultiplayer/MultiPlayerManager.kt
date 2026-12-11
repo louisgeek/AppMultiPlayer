@@ -5,6 +5,7 @@ import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.os.Build
 import android.util.Log
+import androidx.annotation.MainThread
 import androidx.annotation.VisibleForTesting
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -189,6 +190,16 @@ class MultiPlayerManager(
         }
 
     /**
+     * 测试入口：把一帧指标快照直达降级决策（与 cellListener.onMetrics 同一代码路径）。
+     * 真实快照由 PlayerManager 周期/READY 投递，单元测试无法在无媒体时自然触发重缓冲计数。
+     */
+    @VisibleForTesting
+    internal fun handleMetricsSnapshotForTesting(
+        index: Int,
+        snapshot: PlaybackMetrics.Snapshot,
+    ) = maybeDegradeLane(index, snapshot)
+
+    /**
      * #21 弱网降级：往下一档
      * 1. 该路重缓冲达到阈值且尚未降级 → 收敛该路视频码率上限（单码率流无副作用）；
      * 2. 通知 UI 提示用户（已有 toast/状态提示由壳层决定），不打断其他路。
@@ -212,6 +223,7 @@ class MultiPlayerManager(
     }
 
     // ── #18 多路源入口：URL 按路号循环分配预置流 ──
+    @MainThread
     fun startAll(
         urls: List<String>,
         playWhenReady: Boolean = true,
@@ -225,6 +237,7 @@ class MultiPlayerManager(
     }
 
     // ── #19 联动控制：全部路串行下发 ──
+    @MainThread
     fun playAll() {
         assertNotReleased()
         requestAudioFocus()
@@ -236,6 +249,7 @@ class MultiPlayerManager(
      * 与单路 ExoPlayer 的暂停语义对齐，避免多路暂停期间仍占用 AUDIOFOCUS_GAIN
      * 把其他应用的播放打成 LOSS（评审 P2-2）。
      */
+    @MainThread
     fun pauseAll() {
         assertNotReleased()
         resumeIntents.fill(false)
@@ -252,6 +266,7 @@ class MultiPlayerManager(
      * #19 绝对位置联动 seek：所有路对齐到同一时间点。
      * 基准取音源路位置（#21「主路优先保音频」），不同源时长不一致时由各 Player 自行 clamp。
      */
+    @MainThread
     fun seekAllTo(positionMs: Long) {
         assertNotReleased()
         val target = positionMs.coerceAtLeast(0L)
@@ -262,16 +277,19 @@ class MultiPlayerManager(
      * #19 整体后退：以音源路位置为基准做**绝对** seek。
      * 不能用逐路 seekBack()——各路当前位置不同，相对步长只会同步平移、不会收敛误差。
      */
+    @MainThread
     fun seekBackAll() {
         assertNotReleased()
         seekAllTo(currentPositionMs - PlaybackConfig.SEEK_INCREMENT_MS)
     }
 
+    @MainThread
     fun seekForwardAll() {
         assertNotReleased()
         seekAllTo(currentPositionMs + PlaybackConfig.SEEK_INCREMENT_MS)
     }
 
+    @MainThread
     fun stopAll() {
         assertNotReleased()
         abandonAudioFocus()
@@ -280,6 +298,7 @@ class MultiPlayerManager(
     }
 
     // ── #21 音源路由：只让一路出声（焦点不随路由变化，组合层始终只持一个焦点） ──
+    @MainThread
     fun setAudioRoute(index: Int) {
         assertNotReleased()
         applyAudioRoute(index.coerceIn(0, players.size - 1))
@@ -297,12 +316,14 @@ class MultiPlayerManager(
     }
 
     /** 每路 Player，供 UI 绑定各自 PlayerView（#20：多画面用多个 PlayerView 各绑一路） */
+    @MainThread
     fun playerAt(index: Int): Player {
         assertNotReleased()
         return players[index].player
     }
 
     /** #21 逐路重试：对指定路单独 prepare() 重试（[5]），其余路不受影响 */
+    @MainThread
     fun retryCell(index: Int) {
         assertNotReleased()
         require(index in players.indices) { "路号越界：$index（有效范围 0..${players.size - 1}）" }
@@ -314,6 +335,7 @@ class MultiPlayerManager(
         get() = if (isReleased) 0L else players.getOrNull(audioRoute)?.currentPositionMs ?: 0L
 
     /** 幂等 release：放弃焦点并逐路释放（每路各自释放解码器与队列） */
+    @MainThread
     fun release() {
         if (isReleased) return
         isReleased = true

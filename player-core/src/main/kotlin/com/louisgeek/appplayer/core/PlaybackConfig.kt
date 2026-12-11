@@ -15,7 +15,7 @@ object PlaybackConfig {
     /**
      * 起播前缓冲 1.5s：Media3 默认 2.5s，Reddit 实验（bufferForPlaybackMs 2.5s→1s）
      * 实测 >2s 加载时长减少 17.7%、重缓冲反降 4.8%；本工程取 1.5s 平衡起播速度与抗抖动，
-     * 真机基线对比见《场景验证矩阵》S1（优化前 READY 2311ms）。
+     * 真机基线对比见 `docs/场景验证矩阵.md` S1（优化前 READY 2311ms 为历史单次观测）。
      */
     const val BUFFER_FOR_PLAYBACK_MS = 1_500
 

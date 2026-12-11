@@ -57,7 +57,12 @@ settings.gradle.kts
 ```
 
 - **守卫**：`ProjectStructureTest`（结构契约 / 文档交付物存在性）、ktlint、Android Lint、`./gradlew check`、自检页八项。
-  multi-player 单测已禁用结果缓存与 up-to-date 复用（守卫含文件系统断言，缓存命中会假绿——2026-12-09 审计实证并已修复），每次 check 都真实执行。
+  multi-player 单测已禁用结果缓存与 up-to-date 复用（守卫含文件系统断言，缓存命中会假绿——2026-12-09 审计实证并已修复），每次 check 都真实执行；两模块单测串行执行（并行时 Robolectric 临时目录跨 JVM 竞态，2026-12-10 实测）。
+- **覆盖率**（JaCoCo，仅本地单测口径，分母含 ViewBinding 生成类）：
+  `./gradlew :player-core:createDebugUnitTestCoverageReport :multi-player:createDebugUnitTestCoverageReport`。
+  Robolectric 沙箱类无 code location，必须 `includeNoLocationClasses=true`（排除 `jdk.internal.*`），否则覆盖率假性归零（实测误报 27%/2%）。最近一次实测（2026-12-10，新增路由/降级/格子/直达参数/自检页/双语测试后）：
+  `:player-core` 行 84.2%（486/577）、分支 66.7%；`:multi-player` 行 82.7%（1181/1428）、分支 53.1%。
+  未覆盖大头为设备相关分支（如 `DecoderCapabilityProbe` 的真实 MediaCodecList 路径行 48.3%）、Activity 壳层回调与真实播放管线——后者由真机 HLS 测试补（`HlsLocalServerPlaybackTest`：本地 MockWebServer 回放真分片，单路+双路播到 READY）。
 - **CI**：`.github/workflows/ci.yml` 在 push / PR / 手动触发时执行同一条 `./gradlew check` + Debug/Release 构建，并上传测试/Lint 报告与 APK；本地门禁与 CI 同口径。
 - **Release 签名**：复制 `keystore.properties.example` 为工程根目录 `keystore.properties` 填入真实值（文件已被 `.gitignore` 排除），或用同名环境变量注入 CI secret；四项任一缺失时 Release 保持 unsigned（可构建、不可分发）。
 
@@ -66,7 +71,7 @@ settings.gradle.kts
 adb install -r multi-player/build/outputs/apk/debug/multi-player-debug.apk
 ```
 
-**指标预期**（真机口径，历史实测基线，保留原始记录值）：
+**指标预期**（下表为历史单次观测形成的预算沿革，非统计结论；按协议复测的口径与样本见《场景验证矩阵》`docs/场景验证矩阵.md`，2026-12-10 首轮协议实测：同源双路跨度 PASS、单路 p95 超预算 FAIL，均如实记录）：
 
 | 口径 | 预期 | 说明 |
 |---|---|---|
@@ -87,11 +92,13 @@ python scripts/scenario_check.py smoke --apk <path.apk>      # 入口冒烟 + �
 python scripts/scenario_check.py single --url <m3u8>         # 单路起播耗时 + 质量快照
 python scripts/scenario_check.py multi --count 2 --window 15 # 预置异源流：全路起播 / 重缓冲
 python scripts/scenario_check.py multi --count 2 --urls "<m3u8>,<m3u8>"  # 同源：跨度按 ≤500ms 严格判定
-python scripts/scenario_check.py degrade --window 30         # 需人工限网；只判打点，缺失记 WARN
-python scripts/scenario_check.py single --json               # CI 消费结构化结果
+python scripts/scenario_check.py degrade --window 30         # 需人工限网；只判打点，缺失记 WARN（--require-degrade 改 FAIL）
+python scripts/scenario_check.py single --url <m3u8> --json  # CI 消费结构化结果（含设备/网络/缓存上下文）
 ```
 
-退出码：0=全通过，1=存在 FAIL，2=环境错误（无 adb / 无在线设备 / 安装失败）。阈值可用 `--ready-budget` / `--multi-budget` / `--spread-budget` 覆盖。
+退出码：0=全通过（含 WARN），1=存在 FAIL，2=环境错误（无 adb / 无在线设备 / 安装失败）。阈值可用 `--ready-budget` / `--multi-budget` / `--spread-budget` 覆盖。
+
+**实验协议**（判定前写死，见 `docs/场景验证矩阵.md`）：每模式先 `--warmup`（默认 1）轮不计数预热，再 `--repeats`（默认 5）轮采样，报 n/min/median/p95/max；PASS 判据为 **p95 ≤ 预算**（n=5 时 p95 即最大值），n<5 只做探索并打 WARN；缓存状态须声明（默认 warm，`--clear-cache` 为冷口径且每轮 `pm clear`）；网络环境用 `--network-profile` 标签写入 JSON 报告；换设备/网络的样本不与历史直接比较，正式结论需 repeats≥10 且网络受控。
 
 **跨度口径**：上表「≤500 ms」基线是**同源**两路（同一 m3u8，实测 88 ms）。脚本用 `--urls` 传同源地址时按 FAIL 严格判；不传则用预置异源流，跨度超出记 WARN（CDN RTT 差不是同步缺陷，真机实测同源 121 ms / 异源 863 ms）。
 
@@ -131,4 +138,6 @@ adb shell am start -n com.louisgeek.appmultiplayer/.MultiPlayerActivity --ei cou
 - 多路（N≥2）不挂 `MediaSessionService`（一个 session 只能绑一个 Player）。
 - 未接 DRM/Widevine、字幕渲染、多音轨、帧级同步。
 - N=4 异源高码率在弱网（实测下行约 2–5 Mbps）可能持续重缓冲：该路会先自动降码率（≤1 Mbps）并提示，仍不足时仍可能转圈；这是带宽容量边界，不是解码缺陷（同源低码率 4 路实测 0 重缓冲）。
-- MIUI 会拦截仪器测试跨 UID 启动 Activity，相关用例已跳过，AOSP/模拟器可正常执行。
+- MIUI 会拦截仪器测试跨 UID 启动 Activity，相关用例已跳过，AOSP/模拟器可正常执行（不拉起 Activity 的 `HlsLocalServerPlaybackTest` 在 MIUI 真机上可正常执行）。
+- 单测 Robolectric 固定 SDK 34；低版本分支（如 <API 26 的旧音频焦点路径、API 29 前解码器启发式）与多机型矩阵不在自动化覆盖内，靠真机冒烟（`scenario_check.py smoke`）兜底。
+- 性能结论边界：脚本化复测样本量（默认 n=5）只够判预算达标与否，不足以宣称统计显著性；见《场景验证矩阵》的样本量与网络标定要求。

@@ -97,6 +97,14 @@ class HttpReportingTest {
     }
 
     @Test
+    fun `invalid endpoint is swallowed instead of crashing playback or crash path`() {
+        // 打包参数写错（如缺 scheme）时 Builder.url() 同步抛 IllegalArgumentException，
+        // 上报层契约：记日志后静默跳过，调用方（publishMetrics / 未捕获异常处理链）绝不能被打断
+        HttpMetricsSink("not-a-valid-url").onSnapshot(snapshot())
+        HttpCrashReporter("://bad").onCrash("main", IllegalStateException("boom"))
+    }
+
+    @Test
     fun `telemetry falls back to log sink when endpoint blank`() {
         server.enqueue(MockResponse().setResponseCode(200))
         val sink = metricsSinkFor(endpoint = "")

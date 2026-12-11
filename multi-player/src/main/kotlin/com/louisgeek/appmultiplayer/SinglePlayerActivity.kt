@@ -47,11 +47,17 @@ class SinglePlayerActivity : BasePlaybackActivity() {
     /** #17 状态恢复：URL / 位置 / 意图的「记录-恢复」状态机（与 MultiPlayerActivity 单路兜底共用） */
     private val resumeState = SinglePlaybackStateKeeper()
 
-    private companion object {
+    internal companion object {
         const val PRESET_BUTTONS_PER_ROW = 3
 
         /** adb 直达：`--es url <地址>` 起播（与多路入口 count/urls 参数命名风格一致） */
         const val EXTRA_URL = "url"
+
+        /**
+         * adb 直达 URL 解析（onCreate/onNewIntent 共用同一口径）：trim 后空白/缺失归一为 null。
+         */
+        @androidx.annotation.VisibleForTesting
+        internal fun parseDirectUrl(intent: Intent): String? = intent.getStringExtra(EXTRA_URL)?.trim()?.takeIf { it.isNotEmpty() }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -104,8 +110,8 @@ class SinglePlayerActivity : BasePlaybackActivity() {
         setupPresetButtons()
 
         // adb 直达验收：--es url <地址> 填入并起播（与多路 count/urls 同一套意图参数）
-        val requestedUrl = intent.getStringExtra(EXTRA_URL)?.trim()
-        if (!requestedUrl.isNullOrEmpty()) {
+        val requestedUrl = parseDirectUrl(intent)
+        if (requestedUrl != null) {
             binding.inputUrl.setText(requestedUrl)
             ensureNotificationPermission()
             PlaybackService.start(this)
@@ -117,8 +123,8 @@ class SinglePlayerActivity : BasePlaybackActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        val requestedUrl = intent.getStringExtra(EXTRA_URL)?.trim()
-        if (!requestedUrl.isNullOrEmpty() && ::binding.isInitialized) {
+        val requestedUrl = parseDirectUrl(intent)
+        if (requestedUrl != null && ::binding.isInitialized) {
             binding.inputUrl.setText(requestedUrl)
             ensureNotificationPermission()
             PlaybackService.start(this)

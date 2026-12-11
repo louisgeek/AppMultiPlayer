@@ -5,6 +5,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
+import androidx.annotation.MainThread
 import androidx.annotation.VisibleForTesting
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -50,8 +51,8 @@ import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
  * - #16 状态机：Listener 把 IDLE/BUFFERING/READY/ENDED + playWhenReady 汇总成状态文案；
  *       ERROR_CODE_BEHIND_LIVE_WINDOW 按官方建议自动 seekToDefaultPosition + prepare 恢复（[5]）
  * - #17 生命周期：release 后所有操作被 [assertNotReleased] 拦截（契约违规直接抛出 [7]）
- * - 线程模型：所有公开方法**仅限主线程**调用（Media3 应用线程契约），不自行创建播放线程；
- *   多路联动依赖主线程天然串行
+ * - 线程模型：所有公开方法**仅限主线程**调用（Media3 应用线程契约，已用 `@MainThread` 标注供 lint
+ *   静态检查），不自行创建播放线程；多路联动依赖主线程天然串行
  * - #21 降级（单路形态）：分片加载失败由 [DefaultLoadErrorHandlingPolicy] 自动重试
  *       （次数见 [PlaybackConfig.LOAD_ERROR_RETRY_COUNT]）；错误经 errorCode 分类映射为可读文案（[5]）；
  *       错误后该路进入 STATE_IDLE，可通过 [retry] 单独 prepare() 重试并恢复原播放意图
@@ -207,6 +208,13 @@ class PlayerManager(
     /** 首帧是否已打点，一次 play 只记首个首帧 */
     private var firstFrameLogged = false
 
+    /**
+     * 上一次状态回调的 playbackState（重缓冲边沿判定用）。
+     * notifyStatus 会被 onIsPlayingChanged/onPlayWhenReadyChanged 连带调用，
+     * 若在那里见到 BUFFERING 就计数，同一卡顿会被多回调重复计数，故计数收敛到状态边沿。
+     */
+    private var lastPlaybackState = Player.STATE_IDLE
+
     /** 播放中周期打点（默认 10s）：长时播放的中途劣化不再等到 stop 才可见（监控契约） */
     private val metricsHandler = Handler(Looper.getMainLooper())
 
@@ -223,6 +231,12 @@ class PlayerManager(
         object : Player.Listener {
             // #16 状态机：三个入口共同决定状态文案
             override fun onPlaybackStateChanged(playbackState: Int) {
+                // 重缓冲计数只认状态边沿（非 BUFFERING → BUFFERING），且只算起播就绪后的卡顿；
+                // onIsPlayingChanged 等连带回调不再计数，避免同一次卡顿被重复计量（弱网降级阈值口径依赖此计数）
+                if (isRebufferTransition(lastPlaybackState, playbackState, readyLogged)) {
+                    metrics.recordRebuffer()
+                }
+                lastPlaybackState = playbackState
                 // 观测点：起播耗时 = play() → 首次进入 STATE_READY（缓冲到位、可渲染）
                 if (playbackState == Player.STATE_READY && !readyLogged && playStartElapsedMs > 0L) {
                     readyLogged = true
@@ -345,6 +359,7 @@ class PlayerManager(
      * 注册监听器（Activity 重建时可重新挂接；重复注册同一实例会被忽略）。
      * 注册后立即回放当前快照：后台播放中重建 Activity 时，不会等到下一次状态变化才显示 UI。
      */
+    @MainThread
     fun addListener(listener: Listener) {
         if (listeners.any { it === listener }) return
         listeners += listener
@@ -360,17 +375,20 @@ class PlayerManager(
     }
 
     /** 注销监听器（Activity onDestroy 调用，避免持有已销毁的 View 层级） */
+    @MainThread
     fun removeListener(listener: Listener) {
         listeners.removeAll { it === listener }
     }
 
     /** 当前指标快照（诊断 / 上报接入点） */
+    @MainThread
     fun metricsSnapshot(): PlaybackMetrics.Snapshot = metrics.snapshot()
 
     /**
      * #1 源入口：显式 HLS MIME，prepare 后立即起播；[startPositionMs] 用于生命周期状态恢复。
      * [playWhenReady] 让生命周期恢复可以一步到位（暂停态不再先播后停，避免短促出声/抢焦点）。
      */
+    @MainThread
     fun play(
         url: String,
         startPositionMs: Long = 0L,
@@ -392,6 +410,7 @@ class PlayerManager(
         if (playWhenReady) startMetricsTicker() else stopMetricsTicker()
     }
 
+    @MainThread
     fun pause() {
         assertNotReleased()
         exoPlayer.pause()
@@ -399,6 +418,7 @@ class PlayerManager(
         stopMetricsTicker()
     }
 
+    @MainThread
     fun resume() {
         assertNotReleased()
         exoPlayer.play()
@@ -406,6 +426,7 @@ class PlayerManager(
         startMetricsTicker()
     }
 
+    @MainThread
     fun stop() {
         assertNotReleased()
         stopMetricsTicker()
@@ -419,12 +440,14 @@ class PlayerManager(
     }
 
     /** #15 Seek：步长由 Builder 注入，对齐 10s；未装载媒体时按命令可用性守卫 */
+    @MainThread
     fun seekBack() {
         assertNotReleased()
         if (!exoPlayer.isCommandAvailable(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM)) return
         exoPlayer.seekBack()
     }
 
+    @MainThread
     fun seekForward() {
         assertNotReleased()
         if (!exoPlayer.isCommandAvailable(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM)) return
@@ -432,12 +455,14 @@ class PlayerManager(
     }
 
     /** 绝对位置 seek：多路联动（#19）与状态恢复使用 */
+    @MainThread
     fun seekTo(positionMs: Long) {
         assertNotReleased()
         exoPlayer.seekTo(positionMs)
     }
 
     /** 音量（多路时由 [MultiPlayerManager] 路由：#21 始终只启用一路音频） */
+    @MainThread
     fun setVolume(volume: Float) {
         assertNotReleased()
         exoPlayer.volume = volume
@@ -447,6 +472,7 @@ class PlayerManager(
      * #21 真正启用/禁用音频轨道：仅把 volume 置 0 仍会解码并供数，浪费解码器与电量；
      * 用 TrackSelectionParameters 禁用音频轨道类型后，非音源路不再创建音频解码器。
      */
+    @MainThread
     fun setAudioEnabled(enabled: Boolean) {
         assertNotReleased()
         val params =
@@ -463,6 +489,7 @@ class PlayerManager(
      * 由 [MultiPlayerManager] 在某路持续重缓冲时调用：DefaultTrackSelector 会在下一次选轨时
      * 收敛到不超过上限的 variant；单码率流无 variant 可降时该约束无副作用（不会打断播放）。
      */
+    @MainThread
     fun capVideoBitrate(maxBitrateBps: Int) {
         assertNotReleased()
         val params =
@@ -477,6 +504,7 @@ class PlayerManager(
      * #21 降级重试：错误后该路进入 STATE_IDLE，按官方建议（[5]）单独 prepare() 重试，
      * 不影响其他路。重载当前地址、从出错位置继续，并恢复进入错误前的播放意图（[21]）。
      */
+    @MainThread
     fun retry() {
         assertNotReleased()
         val url = currentUrl ?: return
@@ -496,6 +524,7 @@ class PlayerManager(
     }
 
     /** #17 生命周期：幂等 release，之后所有操作被 [assertNotReleased] 拦截 */
+    @MainThread
     fun release() {
         if (isReleased) return
         stopMetricsTicker()
@@ -545,7 +574,7 @@ class PlayerManager(
     private fun notifyStatus(playbackState: Int) {
         // 错误文案粘滞：Media3 的 onPlayerError 之后紧跟的 STATE_IDLE 不能覆盖错误信息
         if (errorMessage != null) return
-        if (playbackState == Player.STATE_BUFFERING && readyLogged) metrics.recordRebuffer()
+        // 重缓冲计数不在此累计：notifyStatus 被多个回调连带调用，须在 onPlaybackStateChanged 按边沿计数（见 lastPlaybackState）
         if (playbackState == Player.STATE_READY) {
             publishMetrics()
             // 播完再 seek 回放（ENDED→BUFFERING→READY）时恢复周期打点
@@ -605,6 +634,20 @@ class PlayerManager(
 
     companion object {
         private const val TAG = "AppPlayerTiming"
+
+        /**
+         * 重缓冲边沿判定（纯函数，JVM 可测）：仅当进入 BUFFERING（上一个回调状态非 BUFFERING）
+         * 且本会话已到达过 READY（readyLogged）时才算一次真实重缓冲；
+         * 起播阶段的 BUFFERING（尚未 READY）不计，重复投递的 BUFFERING 不重复计。
+         */
+        internal fun isRebufferTransition(
+            previousState: Int,
+            playbackState: Int,
+            readyLogged: Boolean,
+        ): Boolean =
+            readyLogged &&
+                playbackState == Player.STATE_BUFFERING &&
+                previousState != Player.STATE_BUFFERING
 
         /** #16 状态机：播放状态 → 可读文案（纯函数兜底，key 决策统一走 [PlaybackTextCatalog]） */
         fun statusSummary(

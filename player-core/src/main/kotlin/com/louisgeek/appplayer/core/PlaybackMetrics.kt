@@ -90,12 +90,15 @@ class PlaybackMetrics {
     /**
      * 重试前复位：把"失败等待期"从起播计时里剔除，并清空本次会话的卡顿计数。
      * loadErrors 故意保留——它记录"本路曾反复失败"，是重试后仍要看到的稳定性证据。
+     * bytesLoaded/bandwidthEstimateBps 随会话重置：重试是一次新起播，旧带宽快照不应冒充新会话量级。
      */
     fun resetForRetry() {
         startupMs = -1L
         rebufferCount = 0
         droppedFrames = 0
         audioUnderruns = 0
+        bytesLoaded = 0L
+        bandwidthEstimateBps = 0L
     }
 
     /** 新一次 play() 前复位会话指标（保留累计值语义会在切源后失真） */
@@ -105,6 +108,8 @@ class PlaybackMetrics {
         droppedFrames = 0
         audioUnderruns = 0
         loadErrors = 0
+        bytesLoaded = 0L
+        bandwidthEstimateBps = 0L
     }
 
     /**

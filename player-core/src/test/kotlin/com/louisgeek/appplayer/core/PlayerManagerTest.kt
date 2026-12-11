@@ -3,6 +3,7 @@ package com.louisgeek.appplayer.core
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -44,6 +45,34 @@ class PlayerManagerTest {
     @Test
     fun statusSummary_unknown() {
         assertEquals("状态：未知状态(99)", PlayerManager.statusSummary(99, false))
+    }
+
+    // ── 重缓冲边沿计数：只认「已就绪后进入 BUFFERING」的边沿，多回调重复投递不重复计 ──
+
+    @Test
+    fun rebufferTransition_countsEnteringBufferingAfterReady() {
+        assertTrue(
+            PlayerManager.isRebufferTransition(Player.STATE_READY, Player.STATE_BUFFERING, readyLogged = true),
+        )
+        assertTrue(
+            PlayerManager.isRebufferTransition(Player.STATE_ENDED, Player.STATE_BUFFERING, readyLogged = true),
+        )
+    }
+
+    @Test
+    fun rebufferTransition_ignoresInitialBufferingAndDuplicateBuffering() {
+        // 起播阶段尚未 READY：首次 BUFFERING 是起播不是重缓冲
+        assertFalse(
+            PlayerManager.isRebufferTransition(Player.STATE_IDLE, Player.STATE_BUFFERING, readyLogged = false),
+        )
+        // onIsPlayingChanged 等连带回调重复投递 BUFFERING：上一个状态已是 BUFFERING，不重复计
+        assertFalse(
+            PlayerManager.isRebufferTransition(Player.STATE_BUFFERING, Player.STATE_BUFFERING, readyLogged = true),
+        )
+        // 离开 BUFFERING 本身不计
+        assertFalse(
+            PlayerManager.isRebufferTransition(Player.STATE_BUFFERING, Player.STATE_READY, readyLogged = true),
+        )
     }
 
     // ── #16 错误映射（纯函数）──

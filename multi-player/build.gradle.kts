@@ -1,11 +1,13 @@
 import java.util.Properties
 
 plugins {
+    id("jacoco") // Robolectric 类无 code location，需 JacocoTaskExtension 包含无位置类（见下方）
     alias(libs.plugins.ktlint)
     // AGP 9.0+ 内置 Kotlin 支持，无需再应用 org.jetbrains.kotlin.android
     // 版本由 gradle/libs.versions.toml 管理（与 AppPlayer 对齐）
     alias(libs.plugins.android.application)
-    alias(libs.plugins.baselineprofile)
+    // Baseline Profile：此前仅 apply 插件与 saveInSrc 配置、无生成器模块产出任何 profile，属死配置已清理；
+    // 真要启用时需同时补 :baselineprofile 生成器模块与 macrobenchmark 测试一并接入，勿只加插件。
 }
 
 // ── Release 签名：优先 keystore.properties（本地/CI secret），其次环境变量 ──
@@ -67,6 +69,11 @@ android {
     }
 
     buildTypes {
+        debug {
+            // 本地单测行覆盖率：报表任务 createDebugUnitTestCoverageReport（Jacoco XML/HTML），
+            // 不进 check 默认链路（另行显式生成并留存数值，见 README「覆盖率」）。
+            enableUnitTestCoverage = true
+        }
         release {
             // 与 AppPlayer 对齐：R8 混淆 + 资源收缩默认开启（Media3/AndroidX 自带 consumer 规则）
             isMinifyEnabled = true
@@ -107,10 +114,24 @@ android {
     }
 }
 
-baselineProfile {
-    // 生成结果写入源码树并合并进 main，随 APK 安装后由 profileinstaller 生效
-    saveInSrc = true
-    mergeIntoMain = true
+// 本模块单测含文件系统守卫（ProjectStructureTest 读工程根真实文件）：若命中构建缓存
+// 或 up-to-date 跳过，上一次绿灯会被当成新鲜证据（2026-12-09 审计实证）。故禁用
+// 结果缓存与 up-to-date 复用，每次 check 都真实执行（代价 ~1 分钟，换取证据新鲜）。
+tasks.withType<Test>().configureEach {
+    // Robolectric 沙箱加载的类没有 code location，JaCoCo agent 默认跳过它们
+    // （单测覆盖率会假性归零，只剩纯 JVM 测试有数）。includeNoLocationClasses
+    // 把这类也计入；JDK 内部类排除以免 instrumentation 在 Java 17+ 上炸。
+    configure<org.gradle.testing.jacoco.plugins.JacocoTaskExtension> {
+        isIncludeNoLocationClasses = true
+        excludes = listOf("jdk.internal.*")
+    }
+    outputs.cacheIf("filesystem guard tests must re-run") { false }
+    outputs.upToDateWhen { false }
+    // 两模块单测串行：2026-12-10 实测并行时 Robolectric TempDirectory 跨 JVM 竞态
+    // （NoSuchFileException，各挂 1 例互不相关）。证据链要求可复现，以少量时长换确定性。
+    if (name == "testDebugUnitTest") {
+        dependsOn(":player-core:testDebugUnitTest")
+    }
 }
 
 dependencies {
@@ -139,6 +160,7 @@ dependencies {
     androidTestImplementation(libs.android.test.junit)
     androidTestImplementation(libs.android.test.runner)
     androidTestImplementation(libs.android.test.rules)
+    androidTestImplementation(libs.okhttp.mockwebserver) // 本地 HLS 服务 fixture（不依赖外网）
 }
 
 ktlint {

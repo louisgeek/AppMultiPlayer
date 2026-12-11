@@ -52,12 +52,19 @@ class HttpMetricsSink(
     }
 
     private fun post(body: String) {
+        // endpoint 由打包参数注入，非法 URL 会让 Builder.url() 同步抛 IllegalArgumentException：
+        // 必须在上报层吞掉并记日志，绝不能沿 publishMetrics 冒泡打断播放主链路
         val request =
-            Request
-                .Builder()
-                .url(endpointUrl)
-                .post(body.toRequestBody(json))
-                .build()
+            runCatching {
+                Request
+                    .Builder()
+                    .url(endpointUrl)
+                    .post(body.toRequestBody(json))
+                    .build()
+            }.getOrElse {
+                Log.w(TAG, "metrics endpoint invalid, skip post", it)
+                return
+            }
         client.newCall(request).enqueue(
             object : Callback {
                 override fun onResponse(
@@ -110,12 +117,18 @@ class HttpCrashReporter(
                     "stack",
                     throwable.stackTrace.joinToString("\n") { it.toString() }.take(MAX_STACK_CHARS),
                 ).toString()
+        // endpoint 非法时 Builder.url() 同步抛异常：崩溃路径上绝不能再抛（会掩盖原始崩溃堆栈）
         val request =
-            Request
-                .Builder()
-                .url(endpointUrl)
-                .post(body.toRequestBody(json))
-                .build()
+            runCatching {
+                Request
+                    .Builder()
+                    .url(endpointUrl)
+                    .post(body.toRequestBody(json))
+                    .build()
+            }.getOrElse {
+                Log.w(TAG, "crash endpoint invalid, skip post", it)
+                return
+            }
         // 崩溃发生在主线程：Android StrictMode 禁止主线程网络（NetworkOnMainThreadException），
         // 故 HTTP 放独立线程执行，主线程限时 join 等待——上报尽力而为，不拖住系统崩溃流程
         val worker =
@@ -127,7 +140,12 @@ class HttpCrashReporter(
                 }.onFailure { Log.w(TAG, "crash post failed", it) }
             }
         worker.start()
-        worker.join(CRASH_POST_JOIN_MS)
+        try {
+            worker.join(CRASH_POST_JOIN_MS)
+        } catch (e: InterruptedException) {
+            // join 被中断（如进程收尾）：恢复中断标志后继续走原 handler，不卡死崩溃流程
+            Thread.currentThread().interrupt()
+        }
     }
 
     private companion object {

@@ -1,4 +1,5 @@
 plugins {
+    id("jacoco") // Robolectric 类无 code location，需 JacocoTaskExtension 包含无位置类（见下方）
     alias(libs.plugins.ktlint)
     // 共享播放内核：PlayerManager / PlaybackConfig / PlaybackDataSources 的唯一实现
     alias(libs.plugins.android.library)
@@ -13,6 +14,13 @@ android {
         // instrumented 测试运行器（PlaybackErrorMappingTest 需要 android.net.Uri 运行时）
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         consumerProguardFiles("consumer-rules.pro")
+    }
+
+    buildTypes {
+        debug {
+            // 本地单测行覆盖率：报表任务 createDebugUnitTestCoverageReport（Jacoco XML/HTML）
+            enableUnitTestCoverage = true
+        }
     }
 
     testOptions {
@@ -55,6 +63,15 @@ dependencies {
 
     androidTestImplementation(libs.android.test.core)
     androidTestImplementation(libs.android.test.junit)
+}
+
+// Robolectric 沙箱类无 code location：不包含则覆盖率假性归零（实测 27% 误报）。
+// 包含无位置类并排除 JDK 内部类，口径与 multi-player 一致。
+tasks.withType<Test>().configureEach {
+    configure<org.gradle.testing.jacoco.plugins.JacocoTaskExtension> {
+        isIncludeNoLocationClasses = true
+        excludes = listOf("jdk.internal.*")
+    }
 }
 
 ktlint {
